@@ -9,22 +9,20 @@ import { ResultsRationalCard } from './ResultsRationalCard';
 import { FlowRiskMap2D } from './FlowRiskMap2D';
 import { MetadataBadge } from '../../shared/components/MetadataBadge';
 import { LoadingSpinner } from '../../shared/components/LoadingSpinner';
-import { Droplets, PlayCircle, AlertTriangle, Layers } from 'lucide-react';
+import { Droplets, AlertTriangle } from 'lucide-react';
 
 export const SimulationPage: React.FC = () => {
   const { activeParcel } = useAppStore();
   const [events, setEvents] = useState<RainfallEvent[]>([]);
   const [simulationResult, setSimulationResult] = useState<SimulationResult | null>(null);
   const [loading, setLoading] = useState(false);
-  const [initialLoading, setInitialLoading] = useState(true);
 
   useEffect(() => {
     api.getRainfallEvents()
       .then((evs) => {
         setEvents(evs);
       })
-      .catch(console.error)
-      .finally(() => setInitialLoading(false));
+      .catch(console.error);
   }, []);
 
   const handleRunSimulation = async (params: {

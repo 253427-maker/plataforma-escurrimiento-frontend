@@ -1,6 +1,6 @@
 import React from 'react';
 import { RationalResult } from '../../shared/types/simulation';
-import { Gauge, Zap, Info } from 'lucide-react';
+import { Gauge } from 'lucide-react';
 
 interface Props {
   rationalData: RationalResult;

@@ -15,7 +15,6 @@ import {
   Share2,
   History,
   Compass,
-  Layers,
 } from 'lucide-react';
 
 export const ParcelsPage: React.FC = () => {

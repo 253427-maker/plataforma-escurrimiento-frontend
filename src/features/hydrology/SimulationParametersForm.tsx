@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { RainfallEvent } from '../../shared/types/rainfall';
-import { Play, Sparkles, Sliders } from 'lucide-react';
+import { Play, Sliders } from 'lucide-react';
 
 interface Props {
   events: RainfallEvent[];

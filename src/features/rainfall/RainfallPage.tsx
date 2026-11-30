@@ -11,9 +11,7 @@ import {
   Radio,
   Plus,
   Upload,
-  Calendar,
   Filter,
-  TrendingUp,
 } from 'lucide-react';
 
 export const RainfallPage: React.FC = () => {

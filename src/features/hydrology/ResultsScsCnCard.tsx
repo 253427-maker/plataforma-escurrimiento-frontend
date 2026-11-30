@@ -1,6 +1,6 @@
 import React from 'react';
 import { ScsCnResult } from '../../shared/types/simulation';
-import { Droplet, ArrowDownRight, Layers, Calculator } from 'lucide-react';
+import { Calculator } from 'lucide-react';
 
 interface Props {
   scsData: ScsCnResult;

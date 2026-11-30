@@ -10,7 +10,6 @@ import {
   MOCK_SOIL_CROPS,
   MOCK_NEIGHBORS,
   MOCK_PARCEL_HISTORY,
-  MOCK_SIMULATION_RESULT,
   MOCK_SCENARIOS,
   generateMockDem,
 } from './mockData';

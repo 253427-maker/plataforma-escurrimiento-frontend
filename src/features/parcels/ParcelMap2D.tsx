@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { MapContainer, TileLayer, Polygon, Marker, Popup, useMapEvents } from 'react-leaflet';
 import { Parcel } from '../../shared/types/parcel';
 import { LatLngExpression } from 'leaflet';
-import { MapPin, Eye, Info } from 'lucide-react';
+import { MapPin, Eye } from 'lucide-react';
 
 interface Props {
   parcels: Parcel[];

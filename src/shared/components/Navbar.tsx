@@ -6,7 +6,6 @@ import {
   LogOut,
   MapPin,
   ShieldCheck,
-  ChevronDown,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Modal } from '../../shared/components/Modal';
 import { GeoJSONPolygon } from '../../shared/types/parcel';
-import { MapPin, Calculator, AlertCircle } from 'lucide-react';
+import { Calculator, AlertCircle } from 'lucide-react';
 
 interface Props {
   isOpen: boolean;

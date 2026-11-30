@@ -3,7 +3,7 @@ import { MapContainer, TileLayer, Polygon, Polyline, CircleMarker, Popup } from 
 import { Parcel } from '../../shared/types/parcel';
 import { SimulationResult } from '../../shared/types/simulation';
 import { LatLngExpression } from 'leaflet';
-import { Layers, ShieldAlert, Waves, Droplet } from 'lucide-react';
+import { Layers, ShieldAlert } from 'lucide-react';
 
 interface Props {
   parcel: Parcel;

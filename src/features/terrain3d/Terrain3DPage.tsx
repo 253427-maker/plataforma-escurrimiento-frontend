@@ -8,13 +8,7 @@ import { MetadataBadge } from '../../shared/components/MetadataBadge';
 import { LoadingSpinner } from '../../shared/components/LoadingSpinner';
 import {
   Box,
-  Layers,
   RotateCw,
-  Mountain,
-  Eye,
-  Sliders,
-  Maximize2,
-  Sparkles,
 } from 'lucide-react';
 
 export const Terrain3DPage: React.FC = () => {

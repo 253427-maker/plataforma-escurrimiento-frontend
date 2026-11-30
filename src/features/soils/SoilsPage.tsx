@@ -1,15 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useAppStore } from '../../shared/store/useAppStore';
 import { api } from '../../shared/api/client';
-import { SoilCropData, SoilTexture, PermeabilityClass, SurfaceCondition, AgriculturalPractice } from '../../shared/types/parcel';
+import { SoilTexture, PermeabilityClass, SurfaceCondition, AgriculturalPractice } from '../../shared/types/parcel';
 import { MetadataBadge } from '../../shared/components/MetadataBadge';
-import { LoadingSpinner } from '../../shared/components/LoadingSpinner';
 import {
   Layers,
   Save,
   CheckCircle2,
-  Info,
-  History,
   Sprout,
   Activity,
 } from 'lucide-react';
