@@ -62,7 +62,7 @@ export const FlowRiskMap2D: React.FC<Props> = ({ parcel, simulation }) => {
   return (
     <div className="space-y-4">
       {/* Interactive 2D Map */}
-      <div className="relative w-full h-[480px] rounded-xl overflow-hidden border border-slate-200 shadow-sm bg-slate-100">
+      <div className="relative isolate z-0 w-full h-[480px] rounded-xl overflow-hidden border border-slate-200 shadow-sm bg-slate-100">
         {/* Layer Controls Pill */}
         <div className="absolute top-3 right-3 z-[1000] bg-white/95 backdrop-blur-md p-3 rounded-xl shadow-md border border-slate-200 text-xs space-y-2">
           <div className="font-bold text-slate-800 flex items-center gap-1.5 border-b pb-1.5">

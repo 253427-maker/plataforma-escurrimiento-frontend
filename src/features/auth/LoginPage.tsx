@@ -15,7 +15,7 @@ const QUICK_ROLES: { role: UserRole; label: string; desc: string }[] = [
 
 export const LoginPage: React.FC = () => {
   const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('password123');
+  const [password, setPassword] = useState('Admin1234!');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 

@@ -35,9 +35,10 @@ class ApiClient {
   }
 
   private async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    const authToken = this.token && this.token !== 'mock-jwt-token-active' ? this.token : null;
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
       ...((options.headers as Record<string, string>) || {}),
     };
 
@@ -48,14 +49,17 @@ class ApiClient {
       });
 
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        const errBody = await response.text().catch(() => '');
+        throw new Error(`HTTP ${response.status}: ${errBody || response.statusText}`);
       }
 
       return await response.json();
     } catch (err) {
-      // Backend not reached or offline -> Fallback seamlessly to mock memory store
-      console.warn(`[API Client] Fallback Mock para: ${endpoint}`, err);
-      return this.mockHandler<T>(endpoint, options);
+      if (err instanceof TypeError) {
+        console.warn(`[API Client] Backend offline, usando Mock para: ${endpoint}`, err);
+        return this.mockHandler<T>(endpoint, options);
+      }
+      throw err;
     }
   }
 
@@ -280,75 +284,265 @@ class ApiClient {
     return {} as T;
   }
 
+  // Role mapping between Backend RoleEnum and Frontend UserRole
+  private mapRoleToFrontend(role: string): User['role'] {
+    const map: Record<string, User['role']> = {
+      admin: 'admin',
+      technician: 'tecnico',
+      tecnico: 'tecnico',
+      analyst: 'analista',
+      analista: 'analista',
+      producer: 'productor',
+      productor: 'productor',
+      viewer: 'consulta',
+      consulta: 'consulta',
+    };
+    return map[role] || 'consulta';
+  }
+
+  private mapRoleToBackend(role?: string): string {
+    const map: Record<string, string> = {
+      admin: 'admin',
+      tecnico: 'technician',
+      technician: 'technician',
+      analista: 'analyst',
+      analyst: 'analyst',
+      productor: 'producer',
+      producer: 'producer',
+      consulta: 'viewer',
+      viewer: 'viewer',
+    };
+    return map[role || 'consulta'] || 'viewer';
+  }
+
+  private mapBackendUser(u: any): User {
+    return {
+      id: String(u.id),
+      username: u.username || (u.email ? String(u.email).split('@')[0] : 'usuario'),
+      email: u.email,
+      full_name: u.full_name,
+      role: this.mapRoleToFrontend(u.role),
+      created_at: u.created_at,
+    };
+  }
+
+  private mapBackendParcel(p: any): Parcel {
+    return {
+      id: String(p.id),
+      name: p.name,
+      description: p.description || undefined,
+      polygon: p.polygon || p.geometry,
+      area_ha: Number(p.area_ha || 0),
+      soil_type: p.soil_type || 'Franco',
+      crop_type: p.crop_type || 'Maíz de temporal',
+      owner_id: p.owner_id != null ? String(p.owner_id) : undefined,
+      created_at: p.created_at || new Date().toISOString(),
+      metadata: {
+        type: 'MEDIDO',
+        verified: true,
+        source: p.metadata?.notes || 'PostGIS / SpatiaLite (ST_Area)',
+      },
+    };
+  }
+
   // Public Methods
   async login(credentials: { username: string; password?: string }): Promise<LoginResponse> {
-    const res = await this.request<LoginResponse>('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify(credentials),
-    });
+    const email = credentials.username.includes('@')
+      ? credentials.username
+      : `${credentials.username}@escurrimiento.local`;
+    const res = await this.request<{ access_token: string; token_type: string; role: string; user_id: number }>(
+      '/auth/login',
+      {
+        method: 'POST',
+        body: JSON.stringify({ email, password: credentials.password || '' }),
+      }
+    );
     this.setToken(res.access_token);
-    return res;
+    const me = await this.getMe();
+    return {
+      access_token: res.access_token,
+      token_type: res.token_type || 'bearer',
+      user: me,
+    };
   }
 
   async getMe(): Promise<User> {
-    return this.request<User>('/auth/me');
+    const raw = await this.request<any>('/auth/me');
+    return this.mapBackendUser(raw);
   }
 
   async getUsers(): Promise<User[]> {
-    return this.request<User[]>('/auth/users');
+    const raw = await this.request<any[]>('/auth/users');
+    return raw.map((u) => this.mapBackendUser(u));
   }
 
   async createUser(user: Partial<User> & { password?: string }): Promise<User> {
-    return this.request<User>('/auth/users', {
+    const raw = await this.request<any>('/auth/users', {
       method: 'POST',
-      body: JSON.stringify(user),
+      body: JSON.stringify({
+        email: user.email || `${user.username}@escurrimiento.local`,
+        full_name: user.full_name || user.username || 'Usuario',
+        password: user.password || 'Demo1234!',
+        role: this.mapRoleToBackend(user.role),
+      }),
     });
+    return this.mapBackendUser(raw);
   }
 
   async getParcels(): Promise<Parcel[]> {
-    return this.request<Parcel[]>('/parcels/');
+    const raw = await this.request<any[]>('/parcels/');
+    return raw.map((p) => this.mapBackendParcel(p));
   }
 
   async createParcel(parcel: Partial<Parcel>): Promise<Parcel> {
-    return this.request<Parcel>('/parcels/', {
+    const raw = await this.request<any>('/parcels/', {
       method: 'POST',
-      body: JSON.stringify(parcel),
+      body: JSON.stringify({
+        name: parcel.name,
+        description: parcel.description,
+        geojson_geometry: parcel.polygon,
+      }),
     });
+    return this.mapBackendParcel(raw);
   }
 
   async getNeighbors(parcelId: string): Promise<NeighborParcel[]> {
-    return this.request<NeighborParcel[]>(`/parcels/${parcelId}/neighbors`);
+    const raw = await this.request<any>(`/parcels/${parcelId}/adjacent-runoff`);
+    const items = raw?.adjacent_parcels || [];
+    return items.map((item: any) => ({
+      id: String(item.parcel_id),
+      name: item.name,
+      shared_boundary_m: Number(((item.area_ha || 1) * 20).toFixed(1)),
+      drainage_direction_towards_me: item.intersection_type === 'overlaps',
+    }));
   }
 
   async getSoilCrops(parcelId: string): Promise<SoilCropData> {
-    return this.request<SoilCropData>(`/parcels/${parcelId}/soil-crops`);
+    const items = await this.request<any[]>(`/parcels/${parcelId}/soil-crop`);
+    const latest = items[0];
+    if (!latest) {
+      return {
+        parcel_id: parcelId,
+        texture: 'franco',
+        infiltration_capacity_mm_h: 18.0,
+        permeability_class: 'moderada',
+        crop_type: 'Maíz de temporal',
+        vegetation_cover_pct: 65,
+        surface_condition: 'cultivo en hileras',
+        agricultural_practice: 'curvas a nivel',
+        curve_number_cn: 74,
+      };
+    }
+    return {
+      id: String(latest.id),
+      parcel_id: String(latest.parcel_id),
+      texture: (latest.soil_texture || 'franco').toLowerCase() as SoilCropData['texture'],
+      infiltration_capacity_mm_h: Number(latest.infiltration_rate_mm_h ?? 18.0),
+      permeability_class: 'moderada',
+      crop_type: latest.crop_type || 'Maíz de temporal',
+      vegetation_cover_pct: 65,
+      surface_condition: 'cultivo en hileras',
+      agricultural_practice: (latest.agricultural_practice || 'curvas a nivel').toLowerCase() as SoilCropData['agricultural_practice'],
+      curve_number_cn: Number(latest.curve_number ?? 74),
+      updated_at: latest.created_at,
+      metadata: { type: 'MEDIDO', verified: true, source: 'Base de datos agronómica' },
+    };
   }
 
   async saveSoilCrops(parcelId: string, data: Partial<SoilCropData>): Promise<SoilCropData> {
-    return this.request<SoilCropData>(`/parcels/${parcelId}/soil-crops`, {
+    const raw = await this.request<any>(`/parcels/${parcelId}/soil-crop`, {
       method: 'POST',
-      body: JSON.stringify(data),
+      body: JSON.stringify({
+        soil_texture: data.texture || 'franco',
+        infiltration_rate_mm_h: data.infiltration_capacity_mm_h,
+        crop_type: data.crop_type || 'Maíz de temporal',
+        agricultural_practice: data.agricultural_practice,
+        curve_number: data.curve_number_cn,
+      }),
     });
+    return {
+      id: String(raw.id),
+      parcel_id: String(raw.parcel_id),
+      texture: (raw.soil_texture || 'franco').toLowerCase() as SoilCropData['texture'],
+      infiltration_capacity_mm_h: Number(raw.infiltration_rate_mm_h ?? 18.0),
+      permeability_class: data.permeability_class || 'moderada',
+      crop_type: raw.crop_type,
+      vegetation_cover_pct: data.vegetation_cover_pct || 65,
+      surface_condition: data.surface_condition || 'cultivo en hileras',
+      agricultural_practice: (raw.agricultural_practice || 'curvas a nivel').toLowerCase() as SoilCropData['agricultural_practice'],
+      curve_number_cn: Number(raw.curve_number),
+      updated_at: raw.created_at,
+      metadata: { type: 'MEDIDO', verified: true, source: 'Base de datos agronómica' },
+    };
   }
 
   async getParcelHistory(parcelId: string): Promise<ParcelHistoryItem[]> {
-    return this.request<ParcelHistoryItem[]>(`/parcels/${parcelId}/history`);
+    const raw = await this.request<any[]>(`/parcels/${parcelId}/history`);
+    return raw.map((h) => ({
+      id: String(h.id),
+      parcel_id: String(h.parcel_id),
+      change_type: 'Auditoría',
+      description: h.change_summary,
+      changed_by: h.changed_by_id ? `Usuario #${h.changed_by_id}` : 'Sistema',
+      timestamp: h.created_at,
+    }));
   }
 
   async getWeatherStations(): Promise<WeatherStation[]> {
-    return this.request<WeatherStation[]>('/rainfall/stations');
+    const raw = await this.request<any[]>('/rainfall/stations');
+    return raw.map((st) => ({
+      id: String(st.id),
+      name: st.name,
+      code: st.code,
+      latitude: Number(st.latitude ?? 16.75),
+      longitude: Number(st.longitude ?? -93.12),
+      altitude_masl: 540,
+      is_active: true,
+    }));
   }
 
   async getRainfallEvents(filter?: RainfallFilter): Promise<RainfallEvent[]> {
     const query = filter ? `?${new URLSearchParams(filter as Record<string, string>).toString()}` : '';
-    return this.request<RainfallEvent[]>(`/rainfall/events${query}`);
+    const raw = await this.request<any[]>(`/rainfall/events${query}`);
+    return raw.map((ev) => ({
+      id: String(ev.id),
+      station_id: String(ev.station_id),
+      precipitation_mm: Number(ev.precipitation_mm),
+      intensity_mm_h: Number(ev.intensity_mm_h ?? ev.precipitation_mm / 2),
+      duration_hours: Number(((ev.duration_min ?? 120) / 60).toFixed(2)),
+      start_time: ev.recorded_at,
+      end_time: ev.recorded_at,
+      station_name: `Estación #${ev.station_id}`,
+      metadata: {
+        type: 'MEDIDO',
+        verified: true,
+        source: ev.metadata?.notes || 'Registro meteorológico',
+      },
+    }));
   }
 
   async createRainfallEvent(event: Partial<RainfallEvent>): Promise<RainfallEvent> {
-    return this.request<RainfallEvent>('/rainfall/events', {
+    const raw = await this.request<any>('/rainfall/events', {
       method: 'POST',
-      body: JSON.stringify(event),
+      body: JSON.stringify({
+        station_id: Number(event.station_id) || 1,
+        recorded_at: event.start_time || new Date().toISOString(),
+        precipitation_mm: Number(event.precipitation_mm || 0),
+        intensity_mm_h: event.intensity_mm_h != null ? Number(event.intensity_mm_h) : undefined,
+        duration_min: event.duration_hours != null ? Number(event.duration_hours) * 60 : 120,
+      }),
     });
+    return {
+      id: String(raw.id),
+      station_id: String(raw.station_id),
+      precipitation_mm: Number(raw.precipitation_mm),
+      intensity_mm_h: Number(raw.intensity_mm_h ?? raw.precipitation_mm / 2),
+      duration_hours: Number(((raw.duration_min ?? 120) / 60).toFixed(2)),
+      start_time: raw.recorded_at,
+      end_time: raw.recorded_at,
+      station_name: `Estación #${raw.station_id}`,
+      metadata: { type: 'MEDIDO', verified: true, source: 'Captura Manual' },
+    };
   }
 
   async getDemGrid(parcelId: string): Promise<DemGridData> {

@@ -59,7 +59,7 @@ export const ParcelMap2D: React.FC<Props> = ({
   };
 
   return (
-    <div className="relative w-full h-[540px] rounded-xl overflow-hidden border border-slate-200 shadow-sm bg-slate-100">
+    <div className="relative isolate z-0 w-full h-[540px] rounded-xl overflow-hidden border border-slate-200 shadow-sm bg-slate-100">
       {/* Map Layer Switcher & Drawing Tools */}
       <div className="absolute top-3 right-3 z-[1000] flex flex-col gap-2">
         <div className="bg-white/95 backdrop-blur-sm p-1.5 rounded-lg shadow-md border border-slate-200 flex gap-1 text-xs font-medium">

@@ -63,13 +63,9 @@ export const ParcelsPage: React.FC = () => {
   };
 
   const handleCreateParcel = async (data: Partial<Parcel>) => {
-    try {
-      const created = await api.createParcel(data);
-      setParcels((prev) => [created, ...prev]);
-      setActiveParcel(created);
-    } catch (err) {
-      console.error(err);
-    }
+    const created = await api.createParcel(data);
+    setParcels((prev) => [created, ...prev]);
+    setActiveParcel(created);
   };
 
   return (

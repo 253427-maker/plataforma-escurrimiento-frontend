@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal } from '../../shared/components/Modal';
 import { GeoJSONPolygon } from '../../shared/types/parcel';
 import { Calculator, AlertCircle } from 'lucide-react';
@@ -15,7 +15,7 @@ interface Props {
     elevation_max: number;
     soil_type: string;
     crop_type: string;
-  }) => void;
+  }) => Promise<void> | void;
   initialCoordinates?: number[][]; // [ [lng, lat], ... ]
 }
 
@@ -58,6 +58,21 @@ export const ParcelFormModal: React.FC<Props> = ({
   const [soilType, setSoilType] = useState('Franco');
   const [cropType, setCropType] = useState('Maíz de temporal');
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setError(null);
+    if (initialCoordinates && initialCoordinates.length >= 3) {
+      const pts =
+        initialCoordinates.length > 3 &&
+        initialCoordinates[0][0] === initialCoordinates[initialCoordinates.length - 1][0] &&
+        initialCoordinates[0][1] === initialCoordinates[initialCoordinates.length - 1][1]
+          ? initialCoordinates.slice(0, -1)
+          : initialCoordinates;
+      setCoordsText(pts.map(([lng, lat]) => `${lat.toFixed(5)}, ${lng.toFixed(5)}`).join('\n'));
+    }
+  }, [isOpen, initialCoordinates]);
 
   const parsedCoordinates = React.useMemo(() => {
     try {
@@ -83,7 +98,7 @@ export const ParcelFormModal: React.FC<Props> = ({
 
   const approxArea = parsedCoordinates ? calculateApproxAreaHa(parsedCoordinates) : 0;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -100,20 +115,30 @@ export const ParcelFormModal: React.FC<Props> = ({
       closed.push(first);
     }
 
-    onSubmit({
-      name,
-      description,
-      polygon: {
-        type: 'Polygon',
-        coordinates: [closed],
-      },
-      area_ha: approxArea || 10.0,
-      elevation_min: Number(elevationMin),
-      elevation_max: Number(elevationMax),
-      soil_type: soilType,
-      crop_type: cropType,
-    });
-    onClose();
+    setSubmitting(true);
+    try {
+      await onSubmit({
+        name,
+        description,
+        polygon: {
+          type: 'Polygon',
+          coordinates: [closed],
+        },
+        area_ha: approxArea || 10.0,
+        elevation_min: Number(elevationMin),
+        elevation_max: Number(elevationMax),
+        soil_type: soilType,
+        crop_type: cropType,
+      });
+      setName('');
+      setDescription('');
+      onClose();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo guardar la parcela en el servidor.';
+      setError(msg);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -249,9 +274,10 @@ export const ParcelFormModal: React.FC<Props> = ({
           </button>
           <button
             type="submit"
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-sm"
+            disabled={submitting}
+            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-lg text-xs font-semibold shadow-sm"
           >
-            Guardar Parcela
+            {submitting ? 'Guardando...' : 'Guardar Parcela'}
           </button>
         </div>
       </form>

@@ -40,18 +40,14 @@ interface AppStoreState {
   setElevationColorScale: (scale: 'terrain' | 'rainbow' | 'spectral') => void;
 }
 
-const DEFAULT_USER: User = {
-  id: 'usr-admin-1',
-  username: 'admin',
-  email: 'admin@agriwater.gob.mx',
-  full_name: 'Ing. Roberto Méndez (Admin)',
-  role: 'admin',
-};
+const savedToken = localStorage.getItem('agri_token');
+const hasValidToken = Boolean(savedToken && savedToken !== 'mock-jwt-token-active');
+const savedUser = hasValidToken ? JSON.parse(localStorage.getItem('agri_user') || 'null') : null;
 
 export const useAppStore = create<AppStoreState>((set) => ({
-  user: JSON.parse(localStorage.getItem('agri_user') || 'null') || DEFAULT_USER,
-  token: localStorage.getItem('agri_token') || 'mock-jwt-token-active',
-  isAuthenticated: true,
+  user: savedUser,
+  token: hasValidToken ? savedToken : null,
+  isAuthenticated: Boolean(hasValidToken && savedUser),
 
   login: (token: string, user: User) => {
     localStorage.setItem('agri_token', token);
